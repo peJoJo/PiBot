@@ -50,16 +50,16 @@
   text-align: center;
   align-items: center;
 }
-.content h1 {
+.content h1:not(:where(dialog *)) {
   font-size: 32px;
   line-height: 1.3;
   margin: 0;
   letter-spacing: -0.02em;
 }
-.content h2 {
+.content h2:not(:where(dialog *)) {
   margin: 0;
 }
-.content p {
+.content p:not(:where(dialog *)) {
   margin: 0;
 }
 .features {
@@ -104,8 +104,7 @@
   color: var(--text2);
   cursor: default;
 }
-/* Model step: four compact pick cards in a 2×2 radio grid, so the chosen route's form starts
-   higher on a laptop screen; the chosen card gets Pi's violet border, wash and ring. */
+/* The model routes use compact cards so their forms start higher on a laptop screen. */
 .routes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

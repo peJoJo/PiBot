@@ -212,7 +212,7 @@ export class ExternalAgentsService {
       const isolation = this.isolation(record);
       if (isolation !== "sandbox" && isolation !== "unisolated") return prior;
       if (record.agentId === "custom") return prior;
-      const program = await findAgentProgram(record.agentId, this.deps);
+      const program = await findAgentProgram(record.agentId, this.deps, deadline);
       if (!program) return prior;
       const kind = await probeAccount(this.deps, record.agentId, program, deadline, isolation);
       // A concurrent completed run is newer evidence than this probe.
@@ -327,7 +327,7 @@ export class ExternalAgentsService {
 
   async detectOne(id: KnownAgentId, signal: AbortSignal): Promise<DetectedAgent> {
     const agent = agentDescriptor(id);
-    const program = await findAgentProgram(id, this.deps);
+    const program = await findAgentProgram(id, this.deps, signal);
     const adapter = isAdapterAgent(id)
       ? {
           version: this.adapters.manifest(id).version,

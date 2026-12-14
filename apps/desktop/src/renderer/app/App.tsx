@@ -215,7 +215,12 @@ function Routes() {
         {settings.onboardingCompleted ? (
           <ChatScreen />
         ) : (
-          <WelcomeFlow onDone={() => void update({ onboardingCompleted: true })} />
+          <WelcomeFlow
+            onDone={async (botId) => {
+              if (botId) navigate({ name: "chat", botId });
+              await update({ onboardingCompleted: true });
+            }}
+          />
         )}
         {settings.onboardingCompleted && <TeamOverlays />}
         {appPanel && (

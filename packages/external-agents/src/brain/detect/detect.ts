@@ -1,8 +1,8 @@
 // Detection happens only when the user opens the "external agents" category or
 // the settings page. It looks up exact command names on PATH (never `codex*` wrappers), then in a
 // fixed list of common install folders (an app started from the Dock gets a minimal PATH; no
-// login shell is started and no shell profile is read), and runs `--version` inside the agent's
-// sandbox with no network. It reads no account or chat data.
+// login shell is started and no shell profile is read). On Windows, Codex can also come from its
+// registered Store package. Detection reads no account or chat data.
 import { constants } from "node:fs";
 import {
   access,
@@ -17,6 +17,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, isAbsolute, join, delimiter as posixDelimiter, relative, win32 } from "node:path";
+import { findWindowsStoreCodex } from "@pibot/execution";
 import {
   AGENTS,
   type AgentDescriptor,
@@ -391,13 +392,15 @@ export async function agentVersion(
   return version;
 }
 
-export async function findAgentProgram(id: KnownAgentId, deps: LaunchDeps) {
+export async function findAgentProgram(id: KnownAgentId, deps: LaunchDeps, signal?: AbortSignal) {
   const descriptor = AGENTS.find((agent) => agent.id === id);
   if (!descriptor) return undefined;
   const pkg = descriptor.nodePackage;
-  return findOnPath(
+  const program = await findOnPath(
     descriptor.commands,
     deps,
     pkg ? (path) => nodePackageEntry(path, pkg, deps.platform) : undefined,
   );
+  if (program || id !== "codex" || deps.platform !== "win32") return program;
+  return findWindowsStoreCodex(deps.env, signal);
 }

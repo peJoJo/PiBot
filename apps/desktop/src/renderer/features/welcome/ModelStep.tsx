@@ -1,3 +1,4 @@
+import { ExternalAgentsCategory } from "@pibot/external-agents/ui";
 import {
   ChatGPTSignIn,
   configuredTextModels,
@@ -55,7 +56,7 @@ import {
 import { useModelDirectory } from "./useModelDirectory.ts";
 import styles from "./welcome.module.css";
 
-type Mode = "recommended" | "chatgpt" | "local" | "provider" | "magpie" | "sponsor";
+type Mode = "recommended" | "chatgpt" | "local" | "provider" | "magpie" | "sponsor" | "external";
 const OPENROUTER = "openrouter";
 const CHATGPT_PLANS = [
   "welcome.model.plan.go",
@@ -63,8 +64,6 @@ const CHATGPT_PLANS = [
   "welcome.model.plan.pro",
   "welcome.model.plan.business",
 ] as const;
-// Four compact pick cards in a 2×2 grid (maintainers 2026-11-14), read row by row: OpenRouter, ChatGPT
-// plan / local, API key. The recommended one carries a 推荐 chip.
 const OTHER_ROUTES = [
   {
     id: "chatgpt",
@@ -87,6 +86,13 @@ const OTHER_ROUTES = [
     icon: "key",
     tone: "blue",
   },
+  {
+    id: "external",
+    label: "welcome.model.external",
+    note: "welcome.model.externalNote",
+    icon: "terminal",
+    tone: "neutral",
+  },
 ] as const satisfies readonly {
   id: Exclude<Mode, "recommended">;
   label: string;
@@ -102,6 +108,7 @@ export interface ModelStepHandle {
 export interface ModelStepStatus {
   busy: boolean;
   ready: boolean;
+  external: boolean;
 }
 
 export function ModelStep({
@@ -109,16 +116,19 @@ export function ModelStep({
   onStatus,
   onBack,
   onContinue,
+  onAgentCreated,
 }: {
   ref: Ref<ModelStepHandle>;
   onStatus(status: ModelStepStatus): void;
   onBack(): void;
   onContinue(): void;
+  onAgentCreated(botId: string): void;
 }) {
   const { peer } = useRpc();
   const t = useT();
   const route = RECOMMENDED_ROUTE;
   const [mode, setMode] = useState<Mode | undefined>(undefined);
+  const external = mode === "external";
   const [selection, setSelection] = useState<{ epoch: number; identity: string }>();
   const [model, setModel] = useState("");
   // A failed probe belongs to the selection that produced it.
@@ -200,24 +210,25 @@ export function ModelStep({
               (entry) => providerIdentity(entry) === selection.identity && entry.available,
             )
           : undefined;
-  const models = mode
-    ? configuredTextModels(providers, current?.models ?? []).filter(
-        (entry) =>
-          (entry.provider !== MAGPIE_PROVIDER.id || magpieDetected || magpieSelected) &&
-          (mode === "sponsor"
-            ? entry.provider === chosen?.id
-            : mode === "local"
-              ? entry.provider === "ollama"
-              : mode === "magpie"
-                ? entry.provider === MAGPIE_PROVIDER.id
-                : mode === "recommended"
-                  ? entry.provider === route.provider
-                  : mode === "chatgpt"
-                    ? // Only plan models: an OpenAI API key is the 「API Key」 route, not this one.
-                      onPlan && entry.provider === CHATGPT_PLAN_PROVIDER
-                    : true),
-      )
-    : [];
+  const models =
+    mode && !external
+      ? configuredTextModels(providers, current?.models ?? []).filter(
+          (entry) =>
+            (entry.provider !== MAGPIE_PROVIDER.id || magpieDetected || magpieSelected) &&
+            (mode === "sponsor"
+              ? entry.provider === chosen?.id
+              : mode === "local"
+                ? entry.provider === "ollama"
+                : mode === "magpie"
+                  ? entry.provider === MAGPIE_PROVIDER.id
+                  : mode === "recommended"
+                    ? entry.provider === route.provider
+                    : mode === "chatgpt"
+                      ? // Only plan models: an OpenAI API key is the 「API Key」 route, not this one.
+                        onPlan && entry.provider === CHATGPT_PLAN_PROVIDER
+                      : true),
+        )
+      : [];
   const grouped = groupedProviderCatalog(catalog);
   const chosenTile =
     chosen &&
@@ -352,7 +363,7 @@ export function ModelStep({
     !task.error &&
     (mode !== "local" || selected.id === localModel);
   const ready = canConfirm && !confirmation.error;
-  useLayoutEffect(() => onStatus({ busy, ready }), [onStatus, busy, ready]);
+  useLayoutEffect(() => onStatus({ busy, ready, external }), [onStatus, busy, ready, external]);
   const confirm = () => {
     if (!canConfirm || !selected || isBusy() || !directory.current()) return;
     const signal = AbortSignal.any([directory.signal(), AbortSignal.timeout(30_000)]);
@@ -419,8 +430,8 @@ export function ModelStep({
           </div>
         </section>
       )}
-      {loading && <p role="status">{t("setup.loading")}</p>}
-      {failed && (
+      {loading && !external && <p role="status">{t("setup.loading")}</p>}
+      {failed && !external && (
         <p role="alert">
           {t("setup.failed")}{" "}
           <Button
@@ -509,7 +520,8 @@ export function ModelStep({
           })}
         </fieldset>
       )}
-      {mode && (
+      {external && <ExternalAgentsCategory onCreated={onAgentCreated} />}
+      {mode && !external && (
         <div className={styles.routeBody}>
           {mode === "sponsor" && chosen && (
             <ProviderForm
@@ -684,7 +696,7 @@ export function ModelStep({
         </div>
       )}
       {/* Online routes can need this proxy; Magpie owns its upstream connection itself. */}
-      {mode && mode !== "local" && !magpieSelected && (
+      {mode && mode !== "local" && !external && !magpieSelected && (
         <ProxyEntry
           failure={
             [task, confirmation].find(

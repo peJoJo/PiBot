@@ -96,7 +96,7 @@ describe("welcome and settings static rendering", () => {
     (language) => {
       context.language = language;
       const t = createTranslator(language);
-      const html = render(<WelcomeFlow onDone={() => {}} />);
+      const html = render(<WelcomeFlow onDone={async () => {}} />);
       expect(html).toContain(t("welcome.title"));
       for (const value of ["team", "local", "approval"] as const)
         expect(html).toContain(t(`welcome.value.${value}.title`));

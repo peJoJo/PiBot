@@ -136,9 +136,13 @@ const common = {
   "welcome.value.approval.title": "Asks before it acts",
   "welcome.value.approval.body":
     "Folder access, file operations, commands, and webpage requests follow your permission settings and ask when needed.",
-  "welcome.model.title": "Which model should Pi use?",
-  "welcome.model.subtitle": "You can change this later in Settings.",
-  "welcome.model.route": "Model source",
+  "welcome.model.title": "Choose how to get started",
+  "welcome.model.subtitle": "Set up a model for Pi or connect an agent on this computer.",
+  "welcome.model.external": "Connect a local agent",
+  "welcome.model.externalNote": "Use an installed agent such as Codex with its existing account.",
+  "welcome.external.ready": "External Bot added",
+  "welcome.external.chat": "Open chat",
+  "welcome.model.route": "Setup options",
   "welcome.model.recommended": "Recommended · OpenRouter",
   "welcome.model.deepseek": "DeepSeek",
   "welcome.model.deepseekShort":

@@ -1,3 +1,4 @@
+import { IdSchema } from "@pibot/protocol";
 import { hostPlatform, TaskStatus, useRpc, useSettings, useTask } from "@pibot/renderer-kit";
 import { type FirstBotHandle, type FirstBotStatus, FirstBotStep } from "@pibot/teams/ui";
 import { Avatar, Button, IconTile, Logo } from "@pibot/ui";
@@ -22,17 +23,21 @@ const LAST = 4;
  */
 const RESUME_KEY = "pibot.welcome.resume";
 const RESUMABLE = new Set([3, LAST]);
-function resumedStep() {
+function resumedStep(): number | string {
   try {
-    const value = Number(localStorage.getItem(RESUME_KEY));
-    return RESUMABLE.has(value) ? value : 0;
+    const saved = localStorage.getItem(RESUME_KEY);
+    const step = Number(saved);
+    if (RESUMABLE.has(step)) return step;
+    const botId = IdSchema.safeParse(saved);
+    return botId.success ? botId.data : 0;
   } catch {
     return 0; // Storage blocked: starting from the first page is the old, safe behaviour.
   }
 }
-function rememberStep(step: number) {
+function rememberStep(step: number | string) {
   try {
-    if (RESUMABLE.has(step)) localStorage.setItem(RESUME_KEY, String(step));
+    if (typeof step === "string" || RESUMABLE.has(step))
+      localStorage.setItem(RESUME_KEY, String(step));
   } catch {
     // Not remembering only means a restart starts from the first page again.
   }
@@ -45,15 +50,28 @@ function forgetStep() {
   }
 }
 
-export function WelcomeFlow({ onDone: finishWelcome }: { onDone(): void }) {
+export function WelcomeFlow({ onDone: finishWelcome }: { onDone(botId?: string): Promise<void> }) {
   const { peer } = useRpc();
   const { t, update } = useSettings();
   const task = useTask();
-  const [step, setStep] = useState(resumedStep);
-  useEffect(() => rememberStep(step), [step]);
-  const onDone = () => {
-    forgetStep();
-    finishWelcome();
+  const [progress, setStep] = useState(resumedStep);
+  const agentBotId = typeof progress === "string" ? progress : undefined;
+  const step = typeof progress === "number" ? progress : LAST;
+  useEffect(() => {
+    if (!agentBotId) rememberStep(step);
+  }, [agentBotId, step]);
+  const onDone = (botId?: string) => {
+    void task.run(async () => {
+      requirePeer(peer);
+      await finishWelcome(botId);
+      forgetStep();
+    });
+  };
+  const startWithAgent = (botId: string) => {
+    // If saving completion fails, resuming can open the created Bot without creating it again.
+    rememberStep(botId);
+    setStep(botId);
+    onDone(botId);
   };
   const [omitPermissions, setOmitPermissions] = useState(hostPlatform() === "win32");
   const steps = welcomeSteps(omitPermissions);
@@ -78,7 +96,11 @@ export function WelcomeFlow({ onDone: finishWelcome }: { onDone(): void }) {
     });
   };
   const modelStep = useRef<ModelStepHandle>(null);
-  const [modelStatus, setModelStatus] = useState<ModelStepStatus>({ busy: false, ready: false });
+  const [modelStatus, setModelStatus] = useState<ModelStepStatus>({
+    busy: false,
+    ready: false,
+    external: false,
+  });
   const botStep = useRef<FirstBotHandle>(null);
   // 上一步 from a later step remounts the Bot step; keep the role picked there (second-Mac test).
   const [botRole, setBotRole] = useState<string>();
@@ -99,7 +121,7 @@ export function WelcomeFlow({ onDone: finishWelcome }: { onDone(): void }) {
       ? modelStep.current?.next()
       : step === 2
         ? botStep.current?.next()
-        : setStep((current) => current + 1);
+        : setStep(step + 1);
   const back = () => {
     if (step === 1) modelStep.current?.back();
     else if (step !== 2 || !botStep.current?.back())
@@ -154,6 +176,7 @@ export function WelcomeFlow({ onDone: finishWelcome }: { onDone(): void }) {
                 onStatus={setModelStatus}
                 onBack={() => setStep(0)}
                 onContinue={() => setStep(2)}
+                onAgentCreated={startWithAgent}
               />
             </>
           )}
@@ -174,7 +197,8 @@ export function WelcomeFlow({ onDone: finishWelcome }: { onDone(): void }) {
               <SystemPermissionsStep onReady={setPermissionsReady} />
             </>
           )}
-          {step === LAST && (
+          {agentBotId && <h1>{t("welcome.external.ready")}</h1>}
+          {step === LAST && !agentBotId && (
             <>
               <span className={styles.glow}>
                 <Avatar
@@ -206,22 +230,33 @@ export function WelcomeFlow({ onDone: finishWelcome }: { onDone(): void }) {
                 items={(["plan", "write", "learn", "brainstorm"] as const).map((idea) =>
                   t(`suggestion.${idea}`),
                 )}
-                onPick={onDone}
+                onPick={() => onDone()}
               />
             </>
           )}
         </div>
       </div>
       <footer className={styles.footer}>
-        <ol
-          className={styles.progress}
-          aria-label={t("welcome.progress", { step: steps.indexOf(step) + 1, total: steps.length })}
-        >
-          {steps.map((dot) => (
-            <li key={dot} className={styles.dot} aria-current={dot === step ? "step" : undefined} />
-          ))}
-        </ol>
-        {step > 0 && (
+        {agentBotId ? (
+          <div className={styles.progress} />
+        ) : (
+          <ol
+            className={styles.progress}
+            aria-label={t("welcome.progress", {
+              step: steps.indexOf(step) + 1,
+              total: steps.length,
+            })}
+          >
+            {steps.map((dot) => (
+              <li
+                key={dot}
+                className={styles.dot}
+                aria-current={dot === step ? "step" : undefined}
+              />
+            ))}
+          </ol>
+        )}
+        {step > 0 && !agentBotId && (
           <Button variant="ghost" disabled={task.busy || stepBusy} onClick={back}>
             {t("common.back")}
           </Button>
@@ -231,7 +266,7 @@ export function WelcomeFlow({ onDone: finishWelcome }: { onDone(): void }) {
             {t("builtin.firstBot.skip")}
           </Button>
         )}
-        {step < LAST ? (
+        {step < LAST && !(step === 1 && modelStatus.external) && (
           <Button
             loading={task.busy || stepBusy}
             disabled={
@@ -247,8 +282,11 @@ export function WelcomeFlow({ onDone: finishWelcome }: { onDone(): void }) {
                   : "common.continue",
             )}
           </Button>
-        ) : (
-          <Button onClick={onDone}>{t("welcome.pi.chat")}</Button>
+        )}
+        {step === LAST && (
+          <Button loading={task.busy} disabled={!peer} onClick={() => onDone(agentBotId)}>
+            {t(agentBotId ? "welcome.external.chat" : "welcome.pi.chat")}
+          </Button>
         )}
       </footer>
     </main>
