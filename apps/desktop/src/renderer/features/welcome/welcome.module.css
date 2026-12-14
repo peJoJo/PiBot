@@ -62,28 +62,29 @@
 .content p {
   margin: 0;
 }
-.values {
+.features {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  text-align: left;
   width: 100%;
+  margin: 0;
+  padding: 0;
+  border-block: 1px solid var(--b2);
+  list-style: none;
+  text-align: start;
 }
-.value {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 16px;
-  border-radius: var(--radius-card);
-  background: var(--card);
-  box-shadow: var(--shadow-soft);
-  transition: transform 160ms var(--ease-out);
+.feature {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  align-content: start;
+  gap: 8px;
+  padding: 14px 12px;
 }
-.value:hover {
-  transform: translateY(-2px);
+.feature + .feature {
+  border-inline-start: 1px solid var(--b2);
 }
-.value > span {
-  margin-bottom: 4px;
+.feature p {
+  grid-column: 1 / -1;
 }
 .textButton:focus-visible {
   outline: 2px solid var(--accent);
@@ -315,19 +316,24 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 760px) {
-  .values,
+  .features,
   .routes {
     grid-template-columns: 1fr;
   }
+  .feature + .feature {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--b2);
+  }
+  .feature p {
+    grid-column: 2;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .value,
   .dot,
   .route,
   .radio {
     transition: none;
   }
-  .value:hover,
   .route:hover:not([data-disabled]) {
     transform: none;
   }

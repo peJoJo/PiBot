@@ -117,7 +117,7 @@ export function WelcomeFlow({ onDone: finishWelcome }: { onDone(): void }) {
                 <h1>{t("welcome.title")}</h1>
                 <p className={shared.note}>{t("welcome.subtitle")}</p>
               </div>
-              <div className={styles.values}>
+              <ul className={styles.features}>
                 {(
                   [
                     ["team", "users", "violet"],
@@ -125,13 +125,13 @@ export function WelcomeFlow({ onDone: finishWelcome }: { onDone(): void }) {
                     ["approval", "shield", "orange"],
                   ] as const
                 ).map(([value, icon, tone]) => (
-                  <div key={value} className={styles.value} data-tone={tone}>
+                  <li key={value} className={styles.feature}>
                     <IconTile icon={icon} tone={tone} size="lg" />
                     <strong>{t(`welcome.value.${value}.title`)}</strong>
                     <p className={shared.note}>{t(`welcome.value.${value}.body`)}</p>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
               <AppearanceControls
                 disabled={task.busy || !peer}
                 onChange={(patch) =>

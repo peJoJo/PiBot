@@ -101,7 +101,7 @@ describe("welcome and settings static rendering", () => {
       for (const value of ["team", "local", "approval"] as const)
         expect(html).toContain(t(`welcome.value.${value}.title`));
       expect(html).toContain(t("welcome.progress", { step: 1, total: 5 }));
-      expect(html.match(/<li/g)).toHaveLength(5);
+      expect(html.match(/<ol[\s\S]*?<\/ol>/)?.[0].match(/<li/g)).toHaveLength(5);
       expect(html).toContain('value="system"');
       expect(html).not.toContain("WelcomeFlow (");
     },
